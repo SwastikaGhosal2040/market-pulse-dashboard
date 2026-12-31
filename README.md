@@ -3,7 +3,7 @@
 An interactive dashboard for exploring stocks, indices, ETFs, crypto, commodities and the US dollar against
 the rupee. It downloads data from Yahoo Finance with [`yfinance`](https://pypi.org/project/yfinance/).
 
-![Overview tab](docs/screenshots/1_overview.png)
+![Watchlist section](docs/screenshots/1_watchlist.png)
 
 ## Run it
 
@@ -28,28 +28,27 @@ Then open http://localhost:8501.
 **Google Colab:** upload `Market_Pulse_Colab.ipynb` to [Colab](https://colab.research.google.com) and choose
 **Runtime > Run all**. The notebook creates every file it needs.
 
-## Tabs
+## Sections
 
-- **Overview**: price cards, comparison chart, screener table and period returns.
-- **Technicals**: candlestick, OHLC, line or area chart with moving averages, Bollinger Bands, volume, RSI and MACD.
-- **Risk & Returns**: risk against return, correlation, drawdowns, return distribution, rolling volatility and monthly returns.
-- **Fundamentals**: valuation, profitability, income statement and dividends.
-- **Data**: the price table, with CSV downloads.
+- **Watchlist**: a plain-English summary, a comparison chart and a table with a trend line for each instrument.
+- **Chart**: candlestick, OHLC, line or area chart with moving averages, Bollinger Bands, volume, RSI and MACD.
+- **Risk**: risk against return, correlation, drawdowns, return distribution, rolling volatility and monthly returns.
+- **Company**: valuation, profitability, income statement and dividends.
 - **Portfolio**: enter your holdings to see their value, profit or loss and performance against the Nifty 50 or
   S&P 500, in rupees or dollars.
+- **Downloads**: the price table, with CSV downloads.
 
-## Sidebar filters
+## Choosing what to see
 
-1. **Universe**: market, sector, tickers and any extra Yahoo Finance symbols.
-2. **Time**: preset or custom dates, with daily, weekly or monthly bars.
-3. **Chart**: price field, chart type, rebase to 100, log scale and indicators.
-4. **Screener**: limits for return, volatility and Sharpe ratio, plus the risk-free rate.
+- **At the top of the page:** start from a ready-made list (by market or sector), add or remove instruments, and pick a period.
+- **In the sidebar:** add any other Yahoo Finance symbol, switch to weekly or monthly points, change the chart
+  settings, or set highlight rules for return, volatility and Sharpe ratio.
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `app.py` | The Streamlit app: sidebar filters and six tabs |
+| `app.py` | The Streamlit app: page layout and six sections |
 | `data.py` | Downloads from Yahoo Finance, with caching |
 | `analytics.py` | Indicators and risk and return calculations |
 | `portfolio.py` | Values holdings in one currency and compares them with a benchmark |

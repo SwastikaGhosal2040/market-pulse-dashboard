@@ -15,14 +15,13 @@ from plotly.subplots import make_subplots
 
 import analytics as an
 import portfolio as pf
-from config import (INDICATORS, INTERVALS, MARKETS, PERIODS, PERIODS_PER_YEAR,
-                    UNIVERSE)
-from data import load_dividends, load_financials, load_info, load_many_info, load_prices
+from config import INDICATORS, INTERVALS, PERIODS, PERIODS_PER_YEAR, UNIVERSE
+from data import load_dividends, load_financials, load_many_info, load_prices
 
 st.set_page_config(page_title="Market Pulse", layout="wide")
 
-PALETTE = ["#2563eb", "#f97316", "#16a34a", "#db2777", "#7c3aed",
-           "#0891b2", "#ca8a04", "#dc2626", "#4b5563", "#65a30d"]
+PALETTE = ["#0f766e", "#d97706", "#7c3aed", "#e11d48", "#0284c7",
+           "#65a30d", "#c026d3", "#475569", "#b45309", "#4f46e5"]
 UP, DOWN = "#16a34a", "#dc2626"
 PLOTLY_CFG = {"displaylogo": False}
 
@@ -41,6 +40,10 @@ st.markdown(
         div[data-testid="stMetricValue"] {font-size: 1.8rem;}
       }
       .block-container {padding-top: 2.4rem;}
+      .banner {background: linear-gradient(100deg, #134e4a, #0f766e); border-radius: 14px;
+        padding: 20px 26px; margin: 14px 0 6px;}
+      .banner b {display: block; color: #fff; font-size: 1.8rem; line-height: 1.25;}
+      .banner span {color: #ccfbf1; font-size: .95rem;}
     </style>
     """,
     unsafe_allow_html=True,
@@ -52,67 +55,74 @@ def label(t: str) -> str:
 
 
 # =====================================================================
-# Sidebar filters
+# Choices: what to show at the top of the page, finer settings in the sidebar
 # =====================================================================
-sb = st.sidebar
-sb.title("Market Pulse")
-sb.caption("Data: Yahoo Finance via `yfinance`")
+VIEWS = ["Watchlist", "Chart", "Risk", "Company", "Portfolio", "Downloads"]
+START_LIST = "Starter list"
+LISTS = {START_LIST: ["RELIANCE.NS", "TCS.NS", "ICICIBANK.NS", "SUNPHARMA.NS", "^NSEI"]}
+for i, group in ((1, "All"), (2, "Sector")):  # one ready-made list per market and per sector
+    for name in dict.fromkeys(v[i] for v in UNIVERSE.values()):
+        members = [t for t, v in UNIVERSE.items() if v[i] == name]
+        if members not in LISTS.values():
+            LISTS[f"{group}: {name}"] = members
 
-sb.subheader("1. Universe")
-markets = sb.multiselect("Market", MARKETS, default=["India NSE", "Indices"])
-sector_opts = sorted({v[2] for v in UNIVERSE.values() if v[1] in markets})
-sectors = sb.multiselect("Sector", sector_opts, default=sector_opts)
+st.session_state.setdefault("picks", LISTS[START_LIST])
 
-ticker_opts = [t for t, v in UNIVERSE.items() if v[1] in markets and v[2] in sectors]
-default_tickers = [t for t in ["RELIANCE.NS", "TCS.NS", "ICICIBANK.NS", "^NSEI"] if t in ticker_opts] or ticker_opts[:4]
-picked = sb.multiselect("Tickers", ticker_opts, default=default_tickers, format_func=label)
 
-custom = sb.text_input("Add custom tickers (comma separated)", placeholder="e.g. NFLX, WIPRO.NS, DOGE-USD")
-custom_list = [c.strip().upper() for c in custom.split(",") if c.strip()]
-tickers = list(dict.fromkeys(picked + custom_list))  # keep order, drop duplicates
+def use_list():
+    st.session_state["picks"] = LISTS[st.session_state["ready_list"]]
 
-sb.subheader("2. Time")
-range_mode = sb.radio("Range", ["Preset", "Custom"], horizontal=True)
+
+st.markdown("""<div class="banner"><b>Market Pulse</b>
+<span>Follow Indian and global markets, and see how your own portfolio compares</span></div>""", unsafe_allow_html=True)
+
+c1, c2 = st.columns([1, 3])
+c1.selectbox("Start from a list", list(LISTS), key="ready_list", on_change=use_list)
+picked = c2.multiselect("Stocks and markets", list(UNIVERSE), key="picks", format_func=label)
+period = st.segmented_control("Period", list(PERIODS) + ["Custom"], default="1Y", key="period") or "1Y"
 today = date.today()
-if range_mode == "Preset":
-    preset = sb.select_slider("Period", options=list(PERIODS), value="1Y")
-    # YTD runs from the last day of the previous year (also keeps start < end on 1 January)
-    start = date(today.year - 1, 12, 31) if preset == "YTD" else today - timedelta(days=PERIODS[preset])
-    end = today
-else:
-    picked_range = sb.date_input("Start / End", value=(today - timedelta(days=365), today),
-                                 max_value=today)
+if period == "Custom":
+    picked_range = st.date_input("From / to", value=(today - timedelta(days=365), today), max_value=today)
     if len(picked_range) != 2:  # only the start date has been clicked so far
-        st.info("Now pick an end date in the sidebar.")
+        st.info("Now pick an end date.")
         st.stop()
     start, end = picked_range
-interval_name = sb.selectbox("Interval", list(INTERVALS), index=0)
+else:
+    # YTD runs from the last day of the previous year (also keeps start < end on 1 January)
+    start = date(today.year - 1, 12, 31) if period == "YTD" else today - timedelta(days=PERIODS[period])
+    end = today
+
+sb = st.sidebar
+sb.header("Settings")
+custom = sb.text_input("Other Yahoo Finance symbols", placeholder="e.g. NFLX, WIPRO.NS, DOGE-USD")
+custom_list = [c.strip().upper() for c in custom.split(",") if c.strip()]
+tickers = list(dict.fromkeys(picked + custom_list))  # keep order, drop duplicates
+interval_name = sb.selectbox("One point per", list(INTERVALS), format_func={"Daily": "Day", "Weekly": "Week", "Monthly": "Month"}.get)
 interval = INTERVALS[interval_name]
 
-sb.subheader("3. Chart")
-price_field = sb.selectbox("Price field", ["Close", "Open", "High", "Low"])
-chart_type = sb.radio("Chart type (Technicals tab)", ["Candlestick", "OHLC", "Line", "Area"], horizontal=True)
-normalize = sb.toggle("Rebase prices to 100", value=True)
-log_scale = sb.toggle("Log scale", value=False)
-indicators = sb.multiselect("Indicators", INDICATORS, default=["SMA 20", "SMA 50", "Volume", "RSI (14)"])
+with sb.expander("Chart settings"):
+    price_field = st.selectbox("Price", ["Close", "Open", "High", "Low"])
+    chart_type = st.selectbox("Chart style", ["Candlestick", "OHLC", "Line", "Area"])
+    indicators = st.multiselect("Indicators", INDICATORS, default=["SMA 50", "SMA 200", "Volume", "MACD"])
+    normalize = st.toggle("Start every line at 100", value=True)
+    log_scale = st.toggle("Log scale", value=False)
 
-sb.subheader("4. Screener")
-ret_range = sb.slider("Period return % between", -100, 500, (-100, 500), step=5)
-max_vol = sb.slider("Max annualised volatility %", 5, 200, 200, step=5)
-min_sharpe = sb.slider("Min Sharpe ratio", -3.0, 5.0, -3.0, step=0.1)
-apply_screen = sb.checkbox("Apply screener to all charts", value=False)
-rf = sb.number_input("Risk-free rate % (for Sharpe)", 0.0, 15.0, 4.0, step=0.25) / 100
+with sb.expander("Highlight rules"):
+    st.caption("Instruments that meet all of these get a tick in the watchlist.")
+    ret_range = st.slider("Return %", -100, 500, (-100, 500), step=5)
+    max_vol = st.slider("Highest volatility %", 5, 200, 200, step=5)
+    min_sharpe = st.slider("Lowest Sharpe ratio", -3.0, 5.0, -3.0, step=0.1)
+    rf = st.number_input("Risk-free rate %", 0.0, 15.0, 4.0, step=0.25) / 100
+    apply_screen = st.checkbox("Hide the ones that don't", value=False)
 
-if sb.button("Clear cache & refresh"):
+if sb.button("Get fresh prices"):
     st.cache_data.clear()
 
 # =====================================================================
 # Data
 # =====================================================================
-st.title("Market Pulse Dashboard")
-
 if not tickers:
-    st.info("Pick at least one ticker in the sidebar to begin.")
+    st.info("Pick at least one stock or market above to begin.")
     st.stop()
 if start >= end:
     st.error("Start date must be before end date.")
@@ -144,72 +154,71 @@ screen_mask = (
 passed = summary.index[screen_mask].tolist()
 active = passed if apply_screen else list(summary.index)
 if not active:
-    st.warning("No tickers pass the screener. Relax the filters in section 4.")
+    st.warning("No tickers pass the screener. Relax the highlight rules in the sidebar.")
     st.stop()
 prices = prices[[t for t in active if t in prices.columns]]
 color_map = {t: PALETTE[i % len(PALETTE)] for i, t in enumerate(summary.index)}
 
-st.caption(
-    f"{len(active)} tickers · {start:%d %b %Y} → {end:%d %b %Y} · {interval_name} bars · "
-    f"{len(prices):,} rows · screener pass: {len(passed)}/{len(summary)}"
-)
+view = st.segmented_control("Section", VIEWS, default=VIEWS[0], key="view", label_visibility="collapsed") or VIEWS[0]
+st.caption(f"{start:%d %b %Y} to {end:%d %b %Y} · {len(active)} selected")
 
-tab_over, tab_tech, tab_risk, tab_fund, tab_data, tab_port = st.tabs(
-    ["Overview", "Technicals", "Risk & Returns", "Fundamentals", "Data", "Portfolio"]
-)
+
+def takeaways(table: pd.DataFrame) -> list:
+    """The main points of the summary table in plain English."""
+    name = {t: UNIVERSE.get(t, (t,))[0] for t in table.index}
+    ret, vol = table["Period Return %"], table["Volatility %"]
+    best, worst, calm = ret.idxmax(), ret.idxmin(), vol.idxmin()
+    points = [f"**{name[best]}** did best, returning {ret[best]:+.1f}%."]
+    if len(table) > 1:
+        points.append(f"**{name[worst]}** did worst, returning {ret[worst]:+.1f}%.")
+        points.append(f"**{name[calm]}** had the steadiest price (volatility {vol[calm]:.0f}%).")
+    if "^NSEI" in table.index and len(table) > 1:
+        others = ret.drop("^NSEI")
+        points.append(f"**{(others > ret['^NSEI']).sum()} of {len(others)}** beat the Nifty 50 ({ret['^NSEI']:+.1f}%).")
+    return points
+
 
 # =====================================================================
-# Overview
+# Watchlist
 # =====================================================================
-with tab_over:
-    cols = st.columns(min(len(active), 6))
-    for col, t in zip(cols, active[:6]):
-        row = summary.loc[t]
-        col.metric(label(t)[:28], f"{row['Last Price']:,.2f}",
-                   f"{row['Period Return %']:+.1f}% over period",
-                   help=f"Last bar change: {row['Change %']:+.2f}%")
-
-    plot_df = an.normalize(prices) if normalize else prices
-    fig = go.Figure()
-    for t in plot_df.columns:
-        fig.add_trace(go.Scatter(x=plot_df.index, y=plot_df[t], name=label(t),
-                                 line=dict(color=color_map[t], width=2)))
-    fig.update_layout(
-        title=f"{price_field} price{' (rebased to 100)' if normalize else ''}",
-        height=460, hovermode="x unified", legend=dict(orientation="h", y=-0.15),
-        margin=dict(l=10, r=10, t=50, b=10),
-        yaxis_type="log" if log_scale else "linear",
-    )
-    st.plotly_chart(fig, config=PLOTLY_CFG)
-
-    c1, c2 = st.columns([3, 2])
+if view == "Watchlist":
+    c1, c2 = st.columns([2, 3])
     with c1:
-        st.subheader("Screener")
-        view = summary.copy()
-        view.insert(0, "Name", [UNIVERSE.get(t, (t,))[0] for t in view.index])
-        view.insert(1, "Pass", ["Yes" if t in passed else "No" for t in view.index])
-        st.dataframe(
-            view.style.format({c: "{:,.2f}" for c in view.select_dtypes("number").columns}, na_rep="–")
-            .background_gradient(subset=["Period Return %"], cmap="RdYlGn"),
-            width="stretch",
-        )
+        st.subheader("What happened")
+        st.markdown("\n".join(f"- {point}" for point in takeaways(summary.loc[active])))
     with c2:
-        st.subheader("Period return")
-        bar = summary.loc[active, "Period Return %"].sort_values()
-        fig = go.Figure(go.Bar(x=bar.values, y=[label(t) for t in bar.index], orientation="h",
-                               marker_color=[UP if v >= 0 else DOWN for v in bar.values],
-                               text=[f"{v:+.1f}%" for v in bar.values], textposition="outside",
-                               cliponaxis=False))
-        pad = max(abs(bar.min()), abs(bar.max()), 1) * 1.35
-        fig.update_layout(height=max(220, 60 * len(bar)), margin=dict(l=10, r=40, t=10, b=10),
-                          xaxis=dict(title="%", range=[min(bar.min() * 1.35, 0) or -pad * .1,
-                                                       max(bar.max() * 1.35, 0) or pad * .1]))
+        plot_df = an.normalize(prices) if normalize else prices
+        fig = go.Figure()
+        for t in plot_df.columns:
+            line = plot_df[t].dropna()
+            fig.add_trace(go.Scatter(x=line.index, y=line, name=UNIVERSE.get(t, (t,))[0], line=dict(color=color_map[t], width=2)))
+        fig.update_layout(height=340, hovermode="x unified", legend=dict(orientation="h", y=-0.12),
+                          yaxis_title="Start = 100" if normalize else price_field, margin=dict(l=10, r=10, t=10, b=10),
+                          yaxis_type="log" if log_scale else "linear")
         st.plotly_chart(fig, config=PLOTLY_CFG)
 
+    rows = summary.loc[active].sort_values("Period Return %", ascending=False)
+    st.dataframe(
+        pd.DataFrame({
+            "Name": [UNIVERSE.get(t, (t,))[0] for t in rows.index],
+            "Trend": [data["Close"][t].dropna().iloc[::max(1, len(data["Close"]) // 60)].tolist() for t in rows.index],
+            "Price": rows["Last Price"], "Latest move": rows["Change %"], "Return": rows["Period Return %"],
+            "Volatility": rows["Volatility %"], "Sharpe": rows["Sharpe"], "Largest fall": rows["Max Drawdown %"],
+            "Meets rules": [t in passed for t in rows.index],
+        }),
+        width="stretch",
+        column_config={
+            "Trend": st.column_config.LineChartColumn(), "Price": st.column_config.NumberColumn(format="%.2f"),
+            "Latest move": st.column_config.NumberColumn(format="%+.2f%%"), "Return": st.column_config.NumberColumn(format="%+.1f%%"),
+            "Volatility": st.column_config.NumberColumn(format="%.1f%%", help="How much the price jumps around, per year"),
+            "Sharpe": st.column_config.NumberColumn(format="%.2f", help="Return earned for the risk taken. Higher is better"),
+            "Largest fall": st.column_config.NumberColumn(format="%.1f%%", help="Biggest drop from a high point"),
+        })
+
 # =====================================================================
-# Technicals
+# Chart
 # =====================================================================
-with tab_tech:
+if view == "Chart":
     focus = st.selectbox("Ticker", active, format_func=label, key="tech_ticker")
     o, h, l, c = (data[f][focus].dropna() for f in ["Open", "High", "Low", "Close"])
     v = data["Volume"][focus].dropna() if "Volume" in data else pd.Series(dtype=float)
@@ -286,9 +295,9 @@ with tab_tech:
     m[4].metric("Drawdown", f"{r['Max Drawdown %']:.1f}%")  # largest fall from a peak
 
 # =====================================================================
-# Risk & returns
+# Risk
 # =====================================================================
-with tab_risk:
+if view == "Risk":
     rets = an.returns(data["Close"][active])
     c1, c2 = st.columns(2)
     with c1:
@@ -353,9 +362,9 @@ with tab_risk:
         st.plotly_chart(fig, config=PLOTLY_CFG)
 
 # =====================================================================
-# Fundamentals
+# Company
 # =====================================================================
-with tab_fund:
+if view == "Company":
     st.caption("Snapshot from `Ticker.info`. Indices, crypto and FX have few or no fundamentals.")
     with st.spinner("Fetching company profiles..."):
         info = load_many_info(active)
@@ -410,9 +419,9 @@ with tab_fund:
             st.bar_chart(div.rename("Dividend"))
 
 # =====================================================================
-# Data
+# Downloads
 # =====================================================================
-with tab_data:
+if view == "Downloads":
     field = st.radio("Field", ["Close", "Open", "High", "Low", "Volume"], horizontal=True)
     table = data[field][[t for t in active if t in data[field].columns]].sort_index(ascending=False)
     table = table.round(0 if field == "Volume" else 2)
@@ -427,7 +436,7 @@ with tab_data:
 # =====================================================================
 # Portfolio
 # =====================================================================
-with tab_port:
+if view == "Portfolio":
     st.caption("The rows below are only an example. Replace them with your own holdings, with the buy price in each stock's own currency. "
                "Nothing is saved: the table resets when you reload the page.")
     c1, c2 = st.columns(2)
@@ -436,11 +445,15 @@ with tab_port:
     sample = pd.DataFrame({"Ticker": ["RELIANCE.NS", "ICICIBANK.NS", "AAPL"], "Shares": [10.0, 15.0, 2.0],
                            "Buy price": [1400.0, 1300.0, 250.0]})
     can_hold = [t for t, v in UNIVERSE.items() if v[1] in ("US Equities", "India NSE", "ETFs", "Crypto")]
+    # Sections that are not on screen lose their widgets, so remember the holdings ourselves
+    if st.session_state.get("last_view") != "Portfolio":
+        st.session_state["holdings_start"] = st.session_state.get("holdings_now", sample)
     edited = st.data_editor(
-        sample, num_rows="dynamic", hide_index=True, width="stretch", key="holdings",
+        st.session_state["holdings_start"], num_rows="dynamic", hide_index=True, width="stretch", key="holdings",
         column_config={"Ticker": st.column_config.SelectboxColumn(options=can_hold, required=True),
                        "Shares": st.column_config.NumberColumn(min_value=0.0),
                        "Buy price": st.column_config.NumberColumn(min_value=0.0, format="%.2f")})
+    st.session_state["holdings_now"] = edited
     holdings = edited.dropna()
     holdings = holdings[(holdings["Shares"] > 0) & (holdings["Buy price"] > 0)]
     if holdings.empty:
@@ -486,4 +499,5 @@ with tab_port:
 # =====================================================================
 # Footer
 # =====================================================================
+st.session_state["last_view"] = view
 st.caption("Data from Yahoo Finance via yfinance. For learning and research only, not investment advice.")
