@@ -5,8 +5,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import portfolio as pf  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import analytics as pf  # noqa: E402
 
 DAYS = pd.to_datetime(["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-05"])  # Thu, Fri, Sat, Mon
 CLOSE = pd.DataFrame({"TCS.NS": [1000, 1100, None, 1200], "AAPL": [100, 100, None, 110],

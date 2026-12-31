@@ -14,7 +14,6 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 import analytics as an
-import portfolio as pf
 from branding import AMBER, APP_NAME, DARK_GREEN, GREEN, LOGO_DARK, PALE_GREEN, TAGLINE
 from config import INDICATORS, INTERVALS, PERIODS, PERIODS_PER_YEAR, UNIVERSE
 from data import load_dividends, load_financials, load_many_info, load_prices
@@ -460,17 +459,17 @@ if view == "Portfolio":
     if holdings.empty:
         st.info("Add at least one holding with its shares and buy price.")
     else:
-        needed = tuple(sorted({*holdings["Ticker"], bench, pf.FX}))
+        needed = tuple(sorted({*holdings["Ticker"], bench, an.FX}))
         port_close = load_prices(needed, start, end, "1d").get("Close", pd.DataFrame())
         absent = [t for t in needed if t not in port_close.columns]
-        line = pd.DataFrame() if absent else pf.compare(holdings, port_close, bench, base)
+        line = pd.DataFrame() if absent else an.compare(holdings, port_close, bench, base)
         if absent:
             st.warning(f"No price data for: {', '.join(absent)}. Try again in a few minutes.")
         elif len(line) < 3:
             st.warning("Not enough price history for this range. Pick a longer period.")
         else:
-            table = pf.holdings_table(holdings, port_close, base)
-            mine, other = pf.stats(line["Portfolio"]), pf.stats(line["Benchmark"])
+            table = an.holdings_table(holdings, port_close, base)
+            mine, other = an.stats(line["Portfolio"]), an.stats(line["Benchmark"])
             sign, bench_name = {"INR": "₹", "USD": "$"}[base], UNIVERSE[bench][0]
             profit, cost = table["Profit"].sum(), table["Cost"].sum()
             m = st.columns(4)

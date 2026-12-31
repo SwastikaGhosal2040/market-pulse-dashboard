@@ -18,7 +18,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Then open http://localhost:8501. To use Google Colab instead, upload `Market_Pulse_Colab.ipynb` and choose
+Then open http://localhost:8501. To use Google Colab instead, upload `docs/Market_Pulse_Colab.ipynb` and choose
 **Runtime > Run all**.
 
 ## Files
@@ -27,15 +27,14 @@ Then open http://localhost:8501. To use Google Colab instead, upload `Market_Pul
 |------|---------|
 | `app.py` | Streamlit app: filters and the six tabs |
 | `data.py` | All Yahoo Finance downloads, cached and retried when a ticker is skipped |
-| `analytics.py` | Indicators (SMA, EMA, Bollinger, RSI, MACD) and risk and return metrics |
-| `portfolio.py` | Values holdings in rupees or dollars and compares them with a benchmark |
+| `analytics.py` | Indicators (SMA, EMA, Bollinger, RSI, MACD), risk and return metrics, and portfolio calculations |
 | `branding.py` | App name, tagline, colours and logo paths (edit here to change them everywhere) |
 | `assets/` | Logos (light for dark backgrounds, dark for white) |
 | `config.py` | Ticker list, periods and intervals |
 | `requirements.txt` | Python packages |
 | `.streamlit/config.toml` | Theme |
-| `tests/` | Checks for the portfolio and download code (`python -m pytest`) |
-| `Market_Pulse_Colab.ipynb` | The whole app in one Google Colab notebook |
+| `docs/tests/` | Checks for the portfolio and download code (`python -m pytest`) |
+| `docs/Market_Pulse_Colab.ipynb` | The whole app in one Google Colab notebook |
 | `docs/capture_screenshots.py` | Takes a screenshot of each tab (Playwright + Chrome) |
 | `docs/make_pdf.py` | Builds the user guide, `docs/Market_Pulse_Dashboard.pdf` |
 | `docs/report/` | Builds `docs/Market_Pulse_Business_Report.pdf`: run `collect.py`, `charts.py`, then `make_report.py` |
