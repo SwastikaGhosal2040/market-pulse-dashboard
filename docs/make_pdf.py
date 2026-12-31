@@ -22,6 +22,10 @@ TABS = [
       "Indices, crypto and currencies have few or no fundamentals."]),
     ("5_data", "Data", "Check and download the numbers behind the charts.",
      ["Choose close, open, high, low or volume.", "Download the prices or the screener table as CSV files."]),
+    ("6_portfolio", "Portfolio", "Enter your holdings and compare them with the Nifty 50 or S&amp;P 500.",
+     ["Mix Indian and US stocks, ETFs and crypto, and see the total in rupees or dollars.",
+      "See profit or loss, the weight of each holding and the largest fall over the period.",
+      "Holdings are not saved. The table resets when the page is reloaded."]),
 ]
 story = [
     para("Getting started", H1),

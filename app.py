@@ -14,6 +14,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 import analytics as an
+import portfolio as pf
 from config import (INDICATORS, INTERVALS, MARKETS, PERIODS, PERIODS_PER_YEAR,
                     UNIVERSE)
 from data import load_dividends, load_financials, load_info, load_many_info, load_prices
@@ -58,12 +59,12 @@ sb.title("Market Pulse")
 sb.caption("Data: Yahoo Finance via `yfinance`")
 
 sb.subheader("1. Universe")
-markets = sb.multiselect("Market", MARKETS, default=["US Equities", "Indices"])
+markets = sb.multiselect("Market", MARKETS, default=["India NSE", "Indices"])
 sector_opts = sorted({v[2] for v in UNIVERSE.values() if v[1] in markets})
 sectors = sb.multiselect("Sector", sector_opts, default=sector_opts)
 
 ticker_opts = [t for t, v in UNIVERSE.items() if v[1] in markets and v[2] in sectors]
-default_tickers = [t for t in ["AAPL", "MSFT", "NVDA", "^GSPC"] if t in ticker_opts] or ticker_opts[:4]
+default_tickers = [t for t in ["RELIANCE.NS", "TCS.NS", "ICICIBANK.NS", "^NSEI"] if t in ticker_opts] or ticker_opts[:4]
 picked = sb.multiselect("Tickers", ticker_opts, default=default_tickers, format_func=label)
 
 custom = sb.text_input("Add custom tickers (comma separated)", placeholder="e.g. NFLX, WIPRO.NS, DOGE-USD")
@@ -153,8 +154,8 @@ st.caption(
     f"{len(prices):,} rows · screener pass: {len(passed)}/{len(summary)}"
 )
 
-tab_over, tab_tech, tab_risk, tab_fund, tab_data = st.tabs(
-    ["Overview", "Technicals", "Risk & Returns", "Fundamentals", "Data"]
+tab_over, tab_tech, tab_risk, tab_fund, tab_data, tab_port = st.tabs(
+    ["Overview", "Technicals", "Risk & Returns", "Fundamentals", "Data", "Portfolio"]
 )
 
 # =====================================================================
@@ -422,6 +423,65 @@ with tab_data:
                        file_name=f"{field.lower()}_{start}_{end}.csv", mime="text/csv")
     d2.download_button("Download screener (CSV)", summary.to_csv().encode(),
                        file_name="screener.csv", mime="text/csv")
+
+# =====================================================================
+# Portfolio
+# =====================================================================
+with tab_port:
+    st.caption("The rows below are only an example. Replace them with your own holdings, with the buy price in each stock's own currency. "
+               "Nothing is saved: the table resets when you reload the page.")
+    c1, c2 = st.columns(2)
+    base = c1.radio("Show values in", ["INR", "USD"], horizontal=True)
+    bench = c2.radio("Compare with", ["^NSEI", "^GSPC"], format_func=lambda t: UNIVERSE[t][0], horizontal=True)
+    sample = pd.DataFrame({"Ticker": ["RELIANCE.NS", "ICICIBANK.NS", "AAPL"], "Shares": [10.0, 15.0, 2.0],
+                           "Buy price": [1400.0, 1300.0, 250.0]})
+    can_hold = [t for t, v in UNIVERSE.items() if v[1] in ("US Equities", "India NSE", "ETFs", "Crypto")]
+    edited = st.data_editor(
+        sample, num_rows="dynamic", hide_index=True, width="stretch", key="holdings",
+        column_config={"Ticker": st.column_config.SelectboxColumn(options=can_hold, required=True),
+                       "Shares": st.column_config.NumberColumn(min_value=0.0),
+                       "Buy price": st.column_config.NumberColumn(min_value=0.0, format="%.2f")})
+    holdings = edited.dropna()
+    holdings = holdings[(holdings["Shares"] > 0) & (holdings["Buy price"] > 0)]
+    if holdings.empty:
+        st.info("Add at least one holding with its shares and buy price.")
+    else:
+        needed = tuple(sorted({*holdings["Ticker"], bench, pf.FX}))
+        port_close = load_prices(needed, start, end, "1d").get("Close", pd.DataFrame())
+        absent = [t for t in needed if t not in port_close.columns]
+        line = pd.DataFrame() if absent else pf.compare(holdings, port_close, bench, base)
+        if absent:
+            st.warning(f"No price data for: {', '.join(absent)}. Try again in a few minutes.")
+        elif len(line) < 3:
+            st.warning("Not enough price history for this range. Pick a longer period.")
+        else:
+            table = pf.holdings_table(holdings, port_close, base)
+            mine, other = pf.stats(line["Portfolio"]), pf.stats(line["Benchmark"])
+            sign, bench_name = {"INR": "₹", "USD": "$"}[base], UNIVERSE[bench][0]
+            profit, cost = table["Profit"].sum(), table["Cost"].sum()
+            m = st.columns(4)
+            m[0].metric("Value today", f"{sign}{table['Value'].sum():,.0f}")
+            m[1].metric("Profit or loss", f"{sign}{profit:,.0f}", f"{profit / cost * 100:+.1f}% on cost")
+            m[2].metric("Return over period", f"{mine['Return %']:+.1f}%",
+                        f"{mine['Return %'] - other['Return %']:+.1f} points vs {bench_name}")
+            m[3].metric("Largest fall", f"{mine['Largest fall %']:.1f}%",
+                        f"{bench_name}: {other['Largest fall %']:.1f}%", delta_color="off")
+
+            fig = go.Figure([
+                go.Scatter(x=line.index, y=line["Portfolio"], name="My portfolio", line=dict(color=PALETTE[0], width=2.5)),
+                go.Scatter(x=line.index, y=line["Benchmark"], name=bench_name, line=dict(color=PALETTE[1], width=2))])
+            fig.update_layout(height=380, hovermode="x unified", yaxis_title="Start = 100",
+                              legend=dict(orientation="h", y=-0.15), margin=dict(l=10, r=10, t=10, b=10))
+            st.plotly_chart(fig, config=PLOTLY_CFG)
+
+            c1, c2 = st.columns([3, 2])
+            c1.dataframe(table.style.format(precision=2, thousands=","), width="stretch", hide_index=True)
+            fig = go.Figure(go.Pie(labels=table["Ticker"], values=table["Value"], hole=.55,
+                                   marker_colors=PALETTE))
+            fig.update_layout(height=280, margin=dict(l=10, r=10, t=10, b=10))
+            c2.plotly_chart(fig, config=PLOTLY_CFG)
+            st.caption(f"The chart assumes you held today's shares for the whole period, with prices converted to {base} "
+                       "each day. Profit or loss uses the latest exchange rate, so it leaves out currency changes since you bought.")
 
 # =====================================================================
 # Footer

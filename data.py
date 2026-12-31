@@ -12,13 +12,9 @@ from config import FUNDAMENTAL_FIELDS
 FIELDS = ["Open", "High", "Low", "Close", "Volume"]
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def load_prices(tickers: tuple, start: date, end: date, interval: str) -> Dict[str, pd.DataFrame]:
-    """Download OHLCV history and return {field: DataFrame[date x ticker]}."""
-    if not tickers:
-        return {}
+def _download(tickers: list, start: date, end: date, interval: str) -> pd.DataFrame:
     raw = yf.download(
-        list(tickers),
+        tickers,
         start=start,
         end=end + timedelta(days=1),  # yfinance end date is exclusive
         interval=interval,
@@ -28,11 +24,30 @@ def load_prices(tickers: tuple, start: date, end: date, interval: str) -> Dict[s
         threads=True,
     )
     if raw is None or raw.empty:
-        return {}
-
+        return pd.DataFrame()
     # Single-ticker downloads can come back with flat columns
     if not isinstance(raw.columns, pd.MultiIndex):
         raw.columns = pd.MultiIndex.from_product([raw.columns, [tickers[0]]])
+    return raw
+
+
+def _missing(raw: pd.DataFrame, tickers) -> list:
+    return [t for t in tickers if raw.empty or ("Close", t) not in raw or raw[("Close", t)].isna().all()]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_prices(tickers: tuple, start: date, end: date, interval: str) -> Dict[str, pd.DataFrame]:
+    """Download OHLCV history and return {field: DataFrame[date x ticker]}."""
+    if not tickers:
+        return {}
+    raw = _download(list(tickers), start, end, interval)
+    # Yahoo sometimes skips a ticker when busy, so ask once more before caching the result
+    again = _missing(raw, tickers)
+    if again:
+        retry = _download(again, start, end, interval)
+        raw = retry if raw.empty else raw.combine_first(retry) if not retry.empty else raw
+    if raw.empty:
+        return {}
 
     out = {}
     for f in FIELDS:

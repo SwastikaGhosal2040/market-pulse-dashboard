@@ -35,6 +35,8 @@ Then open http://localhost:8501.
 - **Risk & Returns**: risk against return, correlation, drawdowns, return distribution, rolling volatility and monthly returns.
 - **Fundamentals**: valuation, profitability, income statement and dividends.
 - **Data**: the price table, with CSV downloads.
+- **Portfolio**: enter your holdings to see their value, profit or loss and performance against the Nifty 50 or
+  S&P 500, in rupees or dollars.
 
 ## Sidebar filters
 
@@ -47,11 +49,13 @@ Then open http://localhost:8501.
 
 | File | Purpose |
 |------|---------|
-| `app.py` | The Streamlit app: sidebar filters and five tabs |
+| `app.py` | The Streamlit app: sidebar filters and six tabs |
 | `data.py` | Downloads from Yahoo Finance, with caching |
 | `analytics.py` | Indicators and risk and return calculations |
+| `portfolio.py` | Values holdings in one currency and compares them with a benchmark |
 | `config.py` | Ticker list, periods and other settings |
 | `Market_Pulse_Colab.ipynb` | The whole app in one Google Colab notebook |
+| `tests/` | Checks for the portfolio calculations (`python -m pytest`) |
 | `docs/Market_Pulse_Dashboard.pdf` | User guide |
 | `docs/Market_Pulse_Business_Report.pdf` | Report on how the tracked markets did in 2026 |
 | `docs/report/` | Data, charts and scripts behind the report |

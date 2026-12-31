@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8501"
 OUT = Path(__file__).resolve().parent / "screenshots"
-TABS = ["Overview", "Technicals", "Risk & Returns", "Fundamentals", "Data"]
+TABS = ["Overview", "Technicals", "Risk & Returns", "Fundamentals", "Data", "Portfolio"]
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome")
