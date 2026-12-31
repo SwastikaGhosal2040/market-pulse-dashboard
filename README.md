@@ -3,6 +3,8 @@
 An interactive dashboard for exploring stocks, indices, ETFs, crypto, commodities and the US dollar against
 the rupee. It downloads data from Yahoo Finance with [`yfinance`](https://pypi.org/project/yfinance/).
 
+**Live app: [market-pulse-swastika.streamlit.app](https://market-pulse-swastika.streamlit.app)**
+
 ![Watchlist section](docs/screenshots/1_watchlist.png)
 
 ## Run it
