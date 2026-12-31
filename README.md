@@ -18,7 +18,8 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Then open http://localhost:8501. To use Google Colab instead, upload `docs/Market_Pulse_Colab.ipynb` and choose
+Then open http://localhost:8501. To use Google Colab instead,
+open the [Market Pulse notebook in Colab](https://colab.research.google.com/drive/1ydnX9nIRpCqtAYs9veaVespb36pDVTbp) and choose
 **Runtime > Run all**.
 
 ## Files
