@@ -22,6 +22,8 @@ missing = [t for t in UNIVERSE if t not in close or close[t].notna().sum() < 2]
 if missing:
     raise SystemExit(f"No data for {missing}; try again in a few minutes.")
 close.to_csv(HERE / "close.csv")
+raw["Volume"].to_csv(HERE / "volume.csv")
+close.ffill().resample("ME").last().pct_change().iloc[1:].to_csv(HERE / "monthly.csv")
 
 summary = an.summary_table(close, 252, 0.04)
 for i, col in enumerate(["Name", "Market", "Sector"]):

@@ -15,12 +15,14 @@ from plotly.subplots import make_subplots
 
 import analytics as an
 import portfolio as pf
+from branding import AMBER, APP_NAME, DARK_GREEN, GREEN, LOGO_DARK, PALE_GREEN, TAGLINE
 from config import INDICATORS, INTERVALS, PERIODS, PERIODS_PER_YEAR, UNIVERSE
 from data import load_dividends, load_financials, load_many_info, load_prices
 
-st.set_page_config(page_title="Market Pulse", layout="wide")
+st.set_page_config(page_title=APP_NAME, layout="wide")
+st.logo(LOGO_DARK, size="large")
 
-PALETTE = ["#0f766e", "#d97706", "#7c3aed", "#e11d48", "#0284c7",
+PALETTE = [GREEN, AMBER, "#7c3aed", "#e11d48", "#0284c7",
            "#65a30d", "#c026d3", "#475569", "#b45309", "#4f46e5"]
 UP, DOWN = "#16a34a", "#dc2626"
 PLOTLY_CFG = {"displaylogo": False}
@@ -40,12 +42,12 @@ st.markdown(
         div[data-testid="stMetricValue"] {font-size: 1.8rem;}
       }
       .block-container {padding-top: 2.4rem;}
-      .banner {background: linear-gradient(100deg, #134e4a, #0f766e); border-radius: 14px;
+      .banner {background: linear-gradient(100deg, DARK_GREEN, GREEN); border-radius: 14px;
         padding: 20px 26px; margin: 14px 0 6px;}
       .banner b {display: block; color: #fff; font-size: 1.8rem; line-height: 1.25;}
-      .banner span {color: #ccfbf1; font-size: .95rem;}
+      .banner span {color: PALE_GREEN; font-size: .95rem;}
     </style>
-    """,
+    """.replace("PALE_GREEN", PALE_GREEN).replace("DARK_GREEN", DARK_GREEN).replace("GREEN", GREEN),
     unsafe_allow_html=True,
 )
 
@@ -73,8 +75,7 @@ def use_list():
     st.session_state["picks"] = LISTS[st.session_state["ready_list"]]
 
 
-st.markdown("""<div class="banner"><b>Market Pulse</b>
-<span>Follow Indian and global markets, and see how your own portfolio compares</span></div>""", unsafe_allow_html=True)
+st.markdown(f'<div class="banner"><b>{APP_NAME}</b><span>{TAGLINE}</span></div>', unsafe_allow_html=True)
 
 c1, c2 = st.columns([1, 3])
 c1.selectbox("Start from a list", list(LISTS), key="ready_list", on_change=use_list)

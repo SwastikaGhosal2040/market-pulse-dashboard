@@ -16,7 +16,7 @@ import analytics as an  # noqa: E402
 
 OUT = HERE / "charts"
 OUT.mkdir(exist_ok=True)
-BLUE, ORANGE, DARK, MUTED, GRID = "#2563eb", "#f97316", "#16191d", "#6b7280", "#e5e7eb"
+BLUE, ORANGE, DARK, MUTED, GRID = "#0f766e", "#d97706", "#16191d", "#6b7280", "#e5e7eb"
 UP, DOWN = "#16a34a", "#dc2626"
 MARKET_COLOURS = {"US Equities": BLUE, "India NSE": ORANGE, "Indices": DARK, "ETFs": "#7c3aed",
                   "Crypto": "#db2777", "Commodities & FX": "#0891b2"}

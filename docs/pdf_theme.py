@@ -1,4 +1,5 @@
 """Shared look for the PDF documents: fonts, styles, tables and page furniture."""
+import sys
 from pathlib import Path
 
 from PIL import Image
@@ -11,6 +12,9 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Image as RLImage
 from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from branding import DARK_GREEN, GREEN, LOGO_LIGHT  # noqa: E402
+
 FONT, BOLD = "Helvetica", "Helvetica-Bold"
 for folder, regular, bold in [("C:/Windows/Fonts", "arial.ttf", "arialbd.ttf"),
                               ("/System/Library/Fonts/Supplemental", "Arial.ttf", "Arial Bold.ttf")]:
@@ -22,11 +26,11 @@ for folder, regular, bold in [("C:/Windows/Fonts", "arial.ttf", "arialbd.ttf"),
         break
 
 INK, MUTED, LINE, CARD = (colors.HexColor(c) for c in ("#16191d", "#6b7280", "#e5e7eb", "#f3f6fb"))
-BLUE = colors.HexColor("#2563eb")
+ACCENT = colors.HexColor(GREEN)
 WIDTH = A4[0] - 36 * mm
 BODY = ParagraphStyle("body", fontName=FONT, fontSize=10, leading=14.5, textColor=INK, spaceAfter=6)
 H1 = ParagraphStyle("h1", fontName=BOLD, fontSize=17, leading=21, textColor=INK, spaceAfter=8)
-H2 = ParagraphStyle("h2", fontName=BOLD, fontSize=12, leading=15, textColor=BLUE, spaceBefore=8, spaceAfter=5)
+H2 = ParagraphStyle("h2", fontName=BOLD, fontSize=12, leading=15, textColor=ACCENT, spaceBefore=8, spaceAfter=5)
 CAPTION = ParagraphStyle("caption", parent=BODY, fontSize=8.3, leading=11, textColor=MUTED, spaceAfter=9)
 CELL = ParagraphStyle("cell", parent=BODY, fontSize=8.4, leading=10.6, spaceAfter=0)
 CELL_R = ParagraphStyle("cell_r", parent=CELL, alignment=2)
@@ -60,9 +64,11 @@ def table(rows, widths, numeric_from=1):
 def build(path, title, subtitle, story):
     def cover(c, doc):
         w, h = A4
-        c.setFillColor(INK)
+        c.setFillColor(colors.HexColor(DARK_GREEN))
         c.rect(0, 0, w, h, stroke=0, fill=1)
-        c.setFillColor(BLUE)
+        lw, lh = Image.open(LOGO_LIGHT).size
+        c.drawImage(LOGO_LIGHT, 22 * mm, h - 38 * mm, 12 * mm * lw / lh, 12 * mm, mask="auto")
+        c.setFillColor(colors.HexColor("#fbbf24"))
         c.rect(22 * mm, h - 108 * mm, 24 * mm, 1.6 * mm, stroke=0, fill=1)
         c.setFillColor(colors.white)
         c.setFont(BOLD, 34)
